@@ -298,7 +298,7 @@ export function Globe() {
 
 `destroy()` stops the frames and removes what the globe added: the CSS anchors and their `<style>`, the SVG globe, and the `<div>` that wraps the canvas, with the canvas put back in its place. A component that mounts twice, as in React StrictMode, gets one wrapper, not one inside another. The anchor names of markers and arcs (`--cobe-{id}`, `--cobe-visible-{id}`) are the whole page's, so an `id` must be unique on the page.
 
-`createGlobe`, `update` and `getGlobeSVG` check each option they are given and throw an error that names it: a `TypeError` for a wrong type (`markers[0].location must be an array of 2 numbers, [latitude, longitude], got undefined`) and a `RangeError` for a number out of range (`opacity must be between 0 and 1, got 2`). `createGlobe` throws before it changes the page, and `update` then sets none of its options. Guide: [WebGL globe](https://dotted-world-map.com/webgl-globe/).
+`createGlobe`, `update` and `getGlobeSVG` check each option they are given and throw an error that names it: a `TypeError` for a wrong type (`markers[0].location must be an array of 2 numbers, [latitude, longitude], got undefined`) and a `RangeError` for a number out of range (`opacity must be between 0 and 1, got 2`). `createGlobe` throws before it changes the page, and `update` then sets none of its options. When `onRender` sets an option that is refused, that frame sets none of its options and draws nothing, the next frame is still queued, and the error is thrown from the frame callback, so it reaches the page (the console and `window.onerror`). `onRender` may call `destroy()`: no frame is drawn or queued after it. Guide: [WebGL globe](https://dotted-world-map.com/webgl-globe/).
 
 ### An `<img>` or a CSS background
 
