@@ -563,6 +563,49 @@ describe('createGlobe with WebGL', () => {
     expect(gl.named('deleteBuffer')).toHaveLength(3);
   });
 
+  it('stops the frames when onRender calls destroy', () => {
+    const canvas = mount();
+    let calls = 0;
+    const globe = globeOf(canvas, {
+      onRender: (state) => {
+        calls += 1;
+        state.phi = 1;
+        globe.destroy();
+      },
+    });
+    const gl = canvas.gl!;
+    const draws = gl.draws().length;
+    runFrame();
+    expect(calls).toBe(1);
+    expect(frames.size).toBe(0);
+    expect(gl.draws().length).toBe(draws);
+    runFrame();
+    expect(calls).toBe(1);
+  });
+
+  it('queues the next frame, then throws, when onRender sets a refused option', () => {
+    const canvas = mount();
+    let phi = 0;
+    globeOf(canvas, {
+      onRender: (state) => {
+        phi += 1;
+        state.phi = phi;
+        if (phi === 2) state.opacity = 2;
+      },
+    });
+    const gl = canvas.gl!;
+    runFrame();
+    expect(gl.uniforms().phi).toBe(1);
+    expect(runFrame).toThrow(
+      new RangeError('opacity must be between 0 and 1, got 2'),
+    );
+    // The refused frame sets none of its options and draws nothing new.
+    expect(gl.uniforms().phi).toBe(1);
+    expect(frames.size).toBe(1);
+    runFrame();
+    expect(gl.uniforms().phi).toBe(3);
+  });
+
   it('runs onRender only where there are animation frames', () => {
     vi.stubGlobal('requestAnimationFrame', undefined);
     const onRender = vi.fn();
