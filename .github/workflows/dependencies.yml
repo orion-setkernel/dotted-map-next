@@ -36,7 +36,7 @@ jobs:
 
       - name: 🔎 Execute comprehensive security audit
         run: |
-          echo "🔍 Running security audit..." >> $GITHUB_STEP_SUMMARY
+          echo "🔍 Running security audit..." >> "$GITHUB_STEP_SUMMARY"
 
           # npm audit exits non-zero when it finds a vulnerability at or above
           # --audit-level, and on its own errors. Keep its JSON either way.
@@ -45,7 +45,7 @@ jobs:
 
           # A failed audit (invalid JSON, npm's error object, no counts) fails the job.
           if ! jq -e '.metadata.vulnerabilities | type == "object"' audit-results.json > /dev/null 2>&1; then
-            echo "❌ **npm audit failed** (exit $AUDIT_EXIT, no vulnerability counts in its output)" >> $GITHUB_STEP_SUMMARY
+            echo "❌ **npm audit failed** (exit $AUDIT_EXIT, no vulnerability counts in its output)" >> "$GITHUB_STEP_SUMMARY"
             cat audit-results.json
             exit 1
           fi
@@ -53,17 +53,19 @@ jobs:
           HIGH_VULNS=$(jq -r '.metadata.vulnerabilities.high // 0' audit-results.json)
           CRITICAL_VULNS=$(jq -r '.metadata.vulnerabilities.critical // 0' audit-results.json)
 
-          echo "- **High severity**: $HIGH_VULNS" >> $GITHUB_STEP_SUMMARY
-          echo "- **Critical severity**: $CRITICAL_VULNS" >> $GITHUB_STEP_SUMMARY
+          echo "- **High severity**: $HIGH_VULNS" >> "$GITHUB_STEP_SUMMARY"
+          echo "- **Critical severity**: $CRITICAL_VULNS" >> "$GITHUB_STEP_SUMMARY"
 
           if [ $((HIGH_VULNS + CRITICAL_VULNS)) -gt 0 ]; then
-            echo "⚠️ **Security vulnerabilities found!**" >> $GITHUB_STEP_SUMMARY
-            echo "" >> $GITHUB_STEP_SUMMARY
-            echo "Please run \`npm audit fix\` to resolve vulnerabilities." >> $GITHUB_STEP_SUMMARY
+            {
+              echo "⚠️ **Security vulnerabilities found!**"
+              echo ""
+              echo "Please run \`npm audit fix\` to resolve vulnerabilities."
+            } >> "$GITHUB_STEP_SUMMARY"
             exit 1
           elif [ "$AUDIT_EXIT" -ne 0 ]; then
-            echo "❌ **npm audit exited $AUDIT_EXIT with no high/critical counts**" >> $GITHUB_STEP_SUMMARY
+            echo "❌ **npm audit exited $AUDIT_EXIT with no high/critical counts**" >> "$GITHUB_STEP_SUMMARY"
             exit 1
           else
-            echo "✅ **No high/critical vulnerabilities found**" >> $GITHUB_STEP_SUMMARY
+            echo "✅ **No high/critical vulnerabilities found**" >> "$GITHUB_STEP_SUMMARY"
           fi
