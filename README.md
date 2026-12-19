@@ -300,6 +300,33 @@ export function Globe() {
 
 `createGlobe`, `update` and `getGlobeSVG` check each option they are given and throw an error that names it: a `TypeError` for a wrong type (`markers[0].location must be an array of 2 numbers, [latitude, longitude], got undefined`) and a `RangeError` for a number out of range (`opacity must be between 0 and 1, got 2`). `createGlobe` throws before it changes the page, and `update` then sets none of its options. When `onRender` sets an option that is refused, that frame sets none of its options and draws nothing, the next frame is still queued, and the error is thrown from the frame callback, so it reaches the page (the console and `window.onerror`). `onRender` may call `destroy()`: no frame is drawn or queued after it. Guide: [WebGL globe](https://dotted-world-map.com/webgl-globe/).
 
+### An SVG globe: the `globe` entry
+
+`DottedGlobe` from `dotted-world-map/globe` draws the world's land as dots on a sphere, the half that faces a given place, as an SVG string. It needs no DOM and no GPU, so it draws on the server, at the edge or into a file:
+
+```js
+import { writeFileSync } from 'node:fs';
+import { DottedGlobe } from 'dotted-world-map/globe';
+
+const globe = new DottedGlobe({ height: 60 });
+globe.addPin({ lat: 51.5, lng: -0.13 });
+globe.addArc({ from: { lat: 51.5, lng: -0.13 }, to: { lat: 40.7, lng: -74 } });
+writeFileSync('globe.svg', globe.getSVG({ center: { lat: 30, lng: -30 }, outline: true, title: 'World globe' }));
+```
+
+`spin` turns it in the browser: it draws a frame into an element on each animation frame, and lets the reader drag it. Call `stop()` when the globe leaves the page:
+
+```js
+import { DottedGlobe, spin } from 'dotted-world-map/globe';
+
+const globe = new DottedGlobe({ height: 60 });
+const spinner = spin(document.getElementById('globe'), globe, { speed: 10, outline: true });
+// Later: stops the turning and the dragging, and leaves the last frame drawn.
+spinner.stop();
+```
+
+`spin` takes every `getSVG` option, and `speed` (degrees a second, 10 by default, 0 when the reader asks for reduced motion), `drag` (true by default) and `onFrame`. The first frame is drawn before `spin` returns, so an option `getSVG` refuses throws there. Each option that cannot be drawn throws an error that names it: a `TypeError` for a wrong type and a `RangeError` for a value out of range (`limb.size must be between 0 and 1, got 2`). Guide: [globe](https://dotted-world-map.com/globe/).
+
 ### An `<img>` or a CSS background
 
 ```js
@@ -606,6 +633,12 @@ The defaults differ: [Migrating from `dotted-map`](https://github.com/setkernel/
 | `map.getSVG({ shape, radius, color, backgroundColor, countryColors, className, title, description })` | a string | The map as SVG. Every option can be left out. |
 | `getMapJSON(settings)` | a string | A precomputed map, for `new DottedMap({ map })` from the `without-countries` entry. |
 | `clearCache()` | nothing | Empties the cache of computed grids. |
+| `new DottedGlobe({ height })` from `dotted-world-map/globe` | a globe | Builds the dots of a sphere `height` grid units wide, or reads them from the cache. |
+| `globe.addPin({ lat, lng, data, svgOptions })` | a copy of the pin | Stores a pin, drawn on each view that faces it. |
+| `globe.addArc({ from, to, svgOptions })` | a copy of the arc | Stores a great-circle arc, drawn where it faces the viewer. |
+| `globe.getSVG({ center, color, backgroundColor, radius, limb, outline, countryColors, title, description, className })` | a string | The half of the globe that faces `center`, as SVG. Every option can be left out. |
+| `spin(element, globe, { speed, drag, onFrame, ...getSVG options })` | `{ stop }` | Draws the globe into `element` and turns it, in the browser. |
+| `clearGlobeCache()` | nothing | Empties the cache of computed globes. |
 
 The map's options:
 

@@ -321,6 +321,96 @@ A tooltip is an element of the page that `onHover` fills and places: see the [to
 
 In TypeScript, `interactive<TPin, TArc, TCountry>` types the `data` of each kind, and `target.type === 'pin'` narrows a `MapTarget` to a pin. The types use the DOM's `Element` and `Event`, so the project's `lib` needs `"dom"`.
 
+### `dotted-world-map/globe`
+
+The world's land as dots on a sphere, drawn as the half that faces a given place (an orthographic view), as an SVG string. `DottedGlobe` and `clearGlobeCache` need no DOM, so they run on the server, at the edge or in a build. `spin` turns a globe in the browser. The entry exports `DottedGlobe` (by name and by default), `spin` and `clearGlobeCache`, and the types `GlobeSettings`, `GlobePin`, `GlobePinOptions`, `Arc`, `ArcOptions`, `Limb`, `Outline`, `GlobeSvgSettings`, `LatLng`, `SpinOptions`, `SpinTarget` and `Spinner`.
+
+```js
+import { DottedGlobe, spin, clearGlobeCache } from 'dotted-world-map/globe';
+
+const globe = new DottedGlobe({ height: 60 });
+globe.addPin({ lat: 51.5, lng: -0.13, svgOptions: { color: '#e11d48' } });
+globe.addArc({ from: { lat: 51.5, lng: -0.13 }, to: { lat: 35.7, lng: 139.7 } });
+const svg = globe.getSVG({ center: { lat: 30, lng: 0 }, outline: true, title: 'World globe' });
+
+// In the browser:
+const spinner = spin(document.getElementById('globe'), globe, { speed: 10 });
+spinner.stop();
+```
+
+Each option is checked when it is given, and an option that cannot be drawn throws an error that names it: a `TypeError` for a wrong type (`title must be a string, got 5`) and a `RangeError` for a value out of range or a string that is not a colour (`limb.size must be between 0 and 1, got 2`, `svgOptions.color must be a CSS colour, got "url(x)"`). A colour is what `getSVG()` of the map takes: a hex colour, a word such as `red`, `currentColor` or `transparent`, or a CSS colour function or `var()`.
+
+#### `new DottedGlobe({ height })`
+
+| Option | Default | What it is |
+| --- | --- | --- |
+| `height` | required | The globe's diameter in grid units, the distance between two neighbouring dots of a row. A globe of `height: 60` has about 13,000 places for a dot, and land on about 3,800. |
+
+Throws a `RangeError` when `height` is not a positive finite number (`height must be a positive finite number, got 0`, for any type), and when the sphere would have more than 1,000,000 places for a dot (`A globe of height 2000 has 14511992 places for a dot, above the limit of 1000000: lower height`). The dots of each `height` are computed once and kept in a cache of at most 16 globes. `globe.height` is the height it was given. `DottedGlobe<TData>` types the `data` of its pins.
+
+#### `globe.addPin({ lat, lng, data, svgOptions })`
+
+Stores a pin, drawn at its place on each view that faces it, and returns a copy of it.
+
+| Option | Default | What it is |
+| --- | --- | --- |
+| `lat` | required | From -90 to 90. |
+| `lng` | required | From -180 to 180. |
+| `data` | none | Anything; kept on the pin. |
+| `svgOptions.color` | the globe's `color` | A CSS colour. |
+| `svgOptions.radius` | twice the `radius` of `getSVG()`, so 0.6 | In grid units, 0 or more. |
+
+Throws a `TypeError` when the pin is not an object (`pin must be an object with lat and lng, got …`) or `lat` or `lng` is not a finite number, and a `RangeError` when one is out of range (`pin.lat must be between -90 and 90, got 95`), `svgOptions.radius` is below 0, or `svgOptions.color` is not a colour.
+
+#### `globe.addArc({ from, to, svgOptions })`
+
+Stores the shortest arc over the sphere from `from` to `to`, a great circle, drawn where it faces the viewer, and returns a copy of it. Two equal places have no arc; between two antipodes it goes through the North Pole.
+
+| Option | Default | What it is |
+| --- | --- | --- |
+| `from`, `to` | required | `{ lat, lng }`, checked as a pin's place (`arc.from.lat must be …`). |
+| `svgOptions.color` | the globe's `color` | A CSS colour. |
+| `svgOptions.width` | 0.2 | The width of the line in grid units, 0 or more. |
+
+Throws a `TypeError` when the arc is not an object (`arc must be an object with from and to, got …`), and as `addPin` does for each place and for `svgOptions`.
+
+#### `globe.getSVG(options)`
+
+Writes the half of the globe that faces `center` as an SVG string. The `viewBox` is `height + 1` wide and high, from -0.5. Every option can be left out.
+
+| Option | Default | What it is |
+| --- | --- | --- |
+| `center` | `{ lat: 0, lng: 0 }` | The place at the centre of the view: `lat` from -90 to 90, `lng` any finite number. |
+| `color` | `'currentColor'` | The colour of the dots, and of the pins, arcs and outline that set none of their own. |
+| `backgroundColor` | `'transparent'` | A rectangle under the globe; none for `transparent`. |
+| `radius` | `0.3` | The radius of a dot at the centre, in grid units, 0 or more. |
+| `limb.size` | `0.5` | The factor of a dot's radius at the edge of the disc, from 0 to 1. `{ size: 1 }` draws every dot alike. |
+| `limb.opacity` | `1` | The factor of a dot's opacity at the edge of the disc, from 0 to 1. |
+| `outline` | `false` | A circle around the sphere: `true`, or `{ color, width }` (by default the globe's `color` and 0.1). |
+| `countryColors` | none | A colour for the dots of each country it lists, by its code: `{ FRA: '#e11d48' }`. |
+| `title` | none | The globe's name for a screen reader: the SVG gets `role="img"`, `aria-label` and a `<title>`. Without it the SVG is `aria-hidden="true"`. |
+| `description` | none | A sentence after the `title`, in a `<desc>`. |
+| `className` | none | The `class` of the root `<svg>`. |
+
+Throws a `TypeError` for a `center` that is not an object, a number option that is not a finite number, a `limb` that is not an object, an `outline` that is neither a boolean nor an object, a `countryColors` that is not an object, and a `title`, `description` or `className` that is not a string. Throws a `RangeError` for a number out of its range and for a colour that is not one, `countryColors.FRA` included. A code of `countryColors` that is not in `countries.geo.json` throws an `Error`: `Invalid country codes: XXX`. Text is escaped, as the map's is.
+
+#### `spin(element, globe, options)`
+
+Draws `globe` into `element` (any `HTMLElement`, such as a `<div>`) and turns it on each animation frame, and by dragging. Each frame is one `globe.getSVG(options)` with the frame's `center`, written to `element.innerHTML`. It returns `{ stop }`: `stop()` stops the turning and the dragging, removes its listeners and leaves the last frame drawn.
+
+| Option | Default | What it is |
+| --- | --- | --- |
+| `speed` | `10` | Degrees of longitude a second; positive turns it as the Earth does. 0 turns it only when it is dragged. It is 0 when the reader asks for reduced motion (`prefers-reduced-motion: reduce`). |
+| `drag` | `true` | Turn the globe by dragging it with a mouse, a pen or a finger; the element gets `touch-action: none` and `cursor: grab`. |
+| `onFrame` | none | Called after each frame is drawn, with the `{ lat, lng }` centre of its view. |
+| every option of `getSVG()` | as `getSVG()` | `center` is where it starts. |
+
+Throws a `TypeError` when `speed` is not a finite number (`speed must be a finite number, got NaN`). The first frame is drawn before `spin` returns, so an option that `getSVG()` refuses throws from `spin`.
+
+#### `clearGlobeCache()`
+
+Empties the cache of computed globes, which holds at most 16 of them. It takes no argument and returns nothing.
+
 ### TypeScript
 
 `DottedMap` is a class in both entries, exported by name and by default: `new DottedMap(…) instanceof DottedMap` is `true`. The types of its arguments and results are named exports of the entry they belong to:
