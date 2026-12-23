@@ -268,24 +268,27 @@ jobs:
         run: npm run build
 
       - name: 🚀 Deploy package to NPM registry
+        id: publish
         run: npm publish --access public --provenance
-        continue-on-error: true
 
       - name: 📊 Generate NPM deployment summary
+        if: success()
         run: |
-          if [ "${{ job.status }}" == "success" ]; then
-            echo "🚀 **Package Published to NPM!**" >> $GITHUB_STEP_SUMMARY
-            echo "" >> $GITHUB_STEP_SUMMARY
-            echo "- **Package**: dotted-world-map" >> $GITHUB_STEP_SUMMARY
-            echo "- **Version**: ${{ needs.create-github-release.outputs.version_without_v }}" >> $GITHUB_STEP_SUMMARY
-            echo "- **NPM**: https://www.npmjs.com/package/dotted-world-map" >> $GITHUB_STEP_SUMMARY
-            echo "- **Install**: \`npm install dotted-world-map\`" >> $GITHUB_STEP_SUMMARY
-          else
-            echo "❌ **NPM Publishing Failed**" >> $GITHUB_STEP_SUMMARY
-            echo "" >> $GITHUB_STEP_SUMMARY
-            echo "- **Reason**: trusted publisher not configured on npmjs.com for this workflow, or package.json repository.url mismatch" >> $GITHUB_STEP_SUMMARY
-            echo "- **Manual Fix**: Run \`npm publish --access public --otp=YOUR_CODE\`" >> $GITHUB_STEP_SUMMARY
-          fi
+          echo "🚀 **Package Published to NPM!**" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "- **Package**: dotted-world-map" >> $GITHUB_STEP_SUMMARY
+          echo "- **Version**: ${{ needs.create-github-release.outputs.version_without_v }}" >> $GITHUB_STEP_SUMMARY
+          echo "- **NPM**: https://www.npmjs.com/package/dotted-world-map" >> $GITHUB_STEP_SUMMARY
+          echo "- **Install**: \`npm install dotted-world-map\`" >> $GITHUB_STEP_SUMMARY
+
+      - name: 📊 Generate NPM failure summary
+        if: failure() && steps.publish.outcome == 'failure'
+        run: |
+          echo "❌ **NPM Publishing Failed**" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "- **Version**: ${{ needs.create-github-release.outputs.version_without_v }} is tagged and released on GitHub but is not on npm" >> $GITHUB_STEP_SUMMARY
+          echo "- **Likely reason**: trusted publisher not configured on npmjs.com for this workflow, or package.json repository.url mismatch" >> $GITHUB_STEP_SUMMARY
+          echo "- **Next step**: fix the cause and re-run this job from the Actions run; never publish by hand (AGENTS.md)" >> $GITHUB_STEP_SUMMARY
 
   send-release-notifications:
     name: 📣 Send Release Completion Notifications
@@ -295,7 +298,11 @@ jobs:
     steps:
       - name: 📊 Generate comprehensive release summary
         run: |
-          echo "🎉 **Release Complete!**" >> $GITHUB_STEP_SUMMARY
+          if [ "${{ needs.publish-to-npm.result }}" == "success" ]; then
+            echo "🎉 **Release Complete!**" >> $GITHUB_STEP_SUMMARY
+          else
+            echo "⚠️ **Release Incomplete: not published to npm**" >> $GITHUB_STEP_SUMMARY
+          fi
           echo "" >> $GITHUB_STEP_SUMMARY
           echo "- **Package**: dotted-world-map" >> $GITHUB_STEP_SUMMARY
           echo "- **Version**: ${{ needs.create-github-release.outputs.new_version }}" >> $GITHUB_STEP_SUMMARY
@@ -308,5 +315,5 @@ jobs:
           if [ "${{ needs.publish-to-npm.result }}" == "success" ]; then
             echo "✅ **NPM Publishing**: Success" >> $GITHUB_STEP_SUMMARY
           else
-            echo "❌ **NPM Publishing**: Failed (may need manual publish with 2FA)" >> $GITHUB_STEP_SUMMARY
+            echo "❌ **NPM Publishing**: ${{ needs.publish-to-npm.result }} (re-run the publish job; never publish by hand)" >> $GITHUB_STEP_SUMMARY
           fi
